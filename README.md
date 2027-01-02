@@ -10,5 +10,4 @@ Project page of **Causal in Time, Circular in Space for High-Dimensional Time Se
 
 Preview: `python3 -m http.server` in this folder, then open <http://localhost:8000>.
 
-**Links.** The arXiv button is marked "soon". When the paper is there, replace the `<span class="btn soon">` in
-`index.html` by `<a class="btn" href="...">` and drop the small note.
+**Links.** The arXiv button and the BibTeX entry point to [arXiv:2506.09174](https://arxiv.org/abs/2506.09174).
