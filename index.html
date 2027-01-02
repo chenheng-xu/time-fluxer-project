@@ -54,10 +54,10 @@
 
 <section class="wrap">
   <h2>Abstract</h2>
-  <p>A multivariate time series records many variables over time, and a forecaster must learn relationships along both axes. Modern sensor networks, power grids and web traffic can contain thousands of variables, making attention across variables slow because its cost grows quadratically. A fast global convolution is a cheaper alternative, but it naturally wraps the end of an axis back to its beginning. Along time this hands a position trained to forecast what follows it part of its own target, but it is natural for a variable axis with no intrinsic first or last variable.</p>
-  <p>We introduce Time Fluxer (TiF), which replaces attention with a fast, input-dependent global convolution, the fluxer, and gives the two axes different closures, causal along time and circular across variables. The causal closure lets every position be trained to forecast what follows it, so a model trained this way can serve any history within its window; the circular closure gives no variable an end. On seven Time-HD datasets, replacing variable-wise attention with the fluxer reduces error in 22 of 28 settings, and replacing patch-wise attention keeps it level, with the lower error in 15 of 28. Across variables, the fluxer scales as <i>O</i>(<i>C</i> log <i>C</i>) rather than the <i>O</i>(<i>C</i><sup>2</sup>) of attention, and in single precision it is faster than fused attention at every measured length.</p>
+  <p>A multivariate time series records many variables over time, so a forecaster can mix information along two axes. Sensor networks, power grids, and web services now report thousands of variables, and the cost of attention across them grows quadratically with their number. A global convolution evaluated by the fast Fourier transform (FFT) is far cheaper, but without padding it is circular and wraps the end of an axis around to its beginning. The wrap suits variables, none of which comes first or last, but along time it leaks future values to the positions that are trained to forecast them.</p>
+  <p>Here we show that one such convolution, with a kernel read from the input, can replace attention on both axes once its boundary fits each axis, causal along time and circular across variables. On seven datasets with 1105 to 7490 variables, our Time Fluxer (TiF) has a lower error than attention across variables in 22 of 28 settings and is on a par with attention along time. On three of these datasets, a single model with a causal time axis forecasts from any history shorter than its window, on average about as well as one model per length. With a circular time axis, such a model reads its own targets during training and is worse at every shorter history. The cost across <i>C</i> variables grows as <i>C</i> log <i>C</i> instead of <i>C</i><sup>2</sup>, and in single precision, training on the seven datasets is up to 5.6 times faster than with optimized attention. Matching the boundary of a convolution to each axis thus keeps global mixing accurate and affordable for thousands of variables.</p>
   <div class="facts">
-    <div><strong>22 of 28</strong><span>settings with a lower error than variable-wise attention (iTransformer), everything else held fixed</span></div>
+    <div><strong>22 of 28</strong><span>settings with a lower error when the fluxer replaces the attention of iTransformer across variables</span></div>
     <div><strong>23 of 28</strong><span>settings in which TiF-S has a lower error than the best of six baselines</span></div>
     <div><strong>57×</strong><span>faster to train than iTransformer with fused attention, at 100,000 variables</span></div>
   </div>
@@ -68,27 +68,27 @@
   <p>Attention compares every pair of tokens. The fluxer instead projects the input into a signal <i>u</i>, a kernel <i>c</i> and a gate <i>z</i>, and convolves the signal with a kernel that is as long as the axis and made anew from every input:</p>
   <p class="eq">y = u <i>⊛</i> c</p>
   <p>The FFT computes this in <i>O</i>(<i>N</i> log <i>N</i>). The gate then modulates the result. Which tokens may read which is set by how the convolution is closed.</p>
-  <figure><img src="assets/method.png" width="1800" height="1371" loading="lazy" alt="Architecture of Time Fluxer: pipeline, the two closures, the four variants, the backbone block and the fluxer layer.">
+  <figure><img src="assets/method.png" width="1800" height="1255" loading="lazy" alt="Architecture of Time Fluxer: pipeline, the two closures, the four variants, the backbone block and the fluxer layer.">
   <figcaption><b>One layer on both axes.</b> Along time the transform is padded to twice the length, which leaves a causal, lower-triangular mixing matrix. Across variables it is left unpadded, which keeps the circulant. TiF-T mixes time alone, TiF-V variables alone, and TiF-S and TiF-P mix both, in sequence or side by side.</figcaption></figure>
 </section>
 
 <section class="wrap">
   <h2>Results</h2>
   <h3>A drop-in replacement for attention</h3>
-  <p>TiF-V is iTransformer and TiF-T is PatchTST with only the attention replaced. The first swap lowers the error in 22 of 28 settings, the second in 15 of 28, which is level.</p>
+  <p>TiF-V puts the fluxer in place of the attention of iTransformer, and TiF-T in place of that of PatchTST, with the same tokens, width, depth and head. TiF-V has the lower error in 22 of 28 settings. TiF-T has it in 15 of 28, on a par with PatchTST.</p>
   <figure><img src="assets/swap.png" width="1700" height="695" loading="lazy" alt="Error ratios of the two substitutions in 28 settings.">
-  <figcaption>Test MSE after the swap divided by the MSE before it. Below 1, and as a filled disc, the fluxer has the lower error.</figcaption></figure>
+  <figcaption>Test MSE with the fluxer divided by the MSE with attention. Below 1, and as a filled disc, the fluxer has the lower error.</figcaption></figure>
   <h3>Against six baselines</h3>
   <p>The three variants that mix the variables are ahead of all six baselines at every horizon on Atec, Meter and Solar.</p>
-  <figure><img src="assets/horizons.png" width="1700" height="711" loading="lazy" alt="Error of every model relative to the best baseline, for seven datasets and four horizons.">
+  <figure><img src="assets/horizons.png" width="1700" height="720" loading="lazy" alt="Error of every model relative to the best baseline, for seven datasets and four horizons.">
   <figcaption>Test MSE divided by that of the best baseline in each setting, for horizons 12, 24, 48 and 96 from left to right. Green is lower than every baseline, and a dot marks the best model.</figcaption></figure>
   <h3>Plant by plant on Solar</h3>
   <p>TiF-V has a lower error than iTransformer at 98.9% of the 5162 plants, by a median factor of 1.96. Neither model is given the coordinates.</p>
   <figure><img src="assets/solar.png" width="1700" height="556" loading="lazy" alt="Map, histogram and daily profile of the error on the Solar dataset.">
   <figcaption>Error of TiF-V relative to iTransformer at each plant, its distribution, and the error by the time of day at which the forecast starts.</figcaption></figure>
   <h3>One model for any history</h3>
-  <p>Trained at every position, the causal TiF-T forecasts from any history within its window and is on a par with models trained separately for each shorter length. The same training with a circular closure reads its own targets and is worse at every shorter length.</p>
-  <figure><img src="assets/time-closure.png" width="1700" height="618" loading="lazy" alt="Error at shorter histories under the causal and the circular closure, and the mixing weight by offset.">
+  <p>Trained at every position, the causal TiF-T forecasts from any history within its window. Over 15 shorter histories on three datasets, it is on average on a par with a model trained for each length. The same training with a circular closure reads its own targets and is worse at every shorter length.</p>
+  <figure><img src="assets/time-closure.png" width="1700" height="575" loading="lazy" alt="Error at shorter histories under the causal and the circular closure, and the mixing weight by offset.">
   <figcaption>Error relative to separately trained models, circular against causal, and the mixing weight by offset. Negative offsets read later patches, which only the circular closure reaches.</figcaption></figure>
   <h3>Cost</h3>
   <p>In single precision, one mixing step of the fluxer is faster than fused attention at every measured length, by 2.5 times at 1024 tokens and 267 times at 131,072.</p>
